@@ -1,8 +1,8 @@
+
 package com.example.catesys.Model;
 
 import com.example.catesys.Control.Conexao;
 import com.example.catesys.DAO.CatequistaDAO;
-import com.example.catesys.DAO.IDAO;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -10,7 +10,9 @@ import java.util.Date;
 import java.util.List;
 
 public class Catequista {
-    private static final String REGEX_EMAIL = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
+
+    private static final String REGEX_EMAIL =
+            "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
 
     private int id;
     private String nome;
@@ -22,133 +24,255 @@ public class Catequista {
     private Date dataFim;
     private String senha;
 
-    // Cadastro: a Control instancia o catequista com os dados do request.
-    public Catequista(String nome, String cpf, String telefone, String email,
-                      Integer secretariaId, Date dataInicio, Date dataFim) {
+    // A MODEL INSTANCIA E REUTILIZA SUA DAO
+    private transient CatequistaDAO dao;
+    private transient Conexao conexaoDaDAO;
+
+    // CONSTRUTOR VAZIO
+    public Catequista() {
+    }
+
+    // CONSTRUTOR COM CONEXAO
+    public Catequista(Conexao conexao) {
+        obterDAO(conexao);
+    }
+
+    // CONSTRUTOR PARA CADASTRO
+    public Catequista(
+            String nome,
+            String cpf,
+            String telefone,
+            String email,
+            Integer secretariaId,
+            Date dataInicio,
+            Date dataFim
+    ) {
         setNome(nome);
         setCpf(cpf);
         setTelefone(telefone);
         setEmail(email);
+
         this.secretariaId = secretariaId;
         this.dataInicio = dataInicio;
         this.dataFim = dataFim;
     }
 
-    // Alteração: mesmos dados do cadastro, mais o id do registro.
-    public Catequista(int id, String nome, String cpf, String telefone, String email,
-                      Integer secretariaId, Date dataInicio, Date dataFim) {
-        this(nome, cpf, telefone, email, secretariaId, dataInicio, dataFim);
+    // CONSTRUTOR PARA ALTERACAO E CONSULTA
+    public Catequista(
+            int id,
+            String nome,
+            String cpf,
+            String telefone,
+            String email,
+            Integer secretariaId,
+            Date dataInicio,
+            Date dataFim
+    ) {
+        this(
+                nome,
+                cpf,
+                telefone,
+                email,
+                secretariaId,
+                dataInicio,
+                dataFim
+        );
+
         this.id = id;
     }
 
-    // Exclusão: só o id.
+    // CONSTRUTOR PARA EXCLUSAO
     public Catequista(int id) {
         this.id = id;
     }
 
-    // Consultas: a Control instancia uma Model vazia e chama a busca.
-    public Catequista() {
+    // OBTER A DAO DA MODEL
+    private CatequistaDAO obterDAO(Conexao conexao) {
+
+        if (conexao == null) {
+            throw new IllegalArgumentException(
+                    "Conexao obrigatoria"
+            );
+        }
+
+        if (dao == null || conexaoDaDAO != conexao) {
+
+            dao = new CatequistaDAO(conexao);
+            conexaoDaDAO = conexao;
+        }
+
+        return dao;
     }
 
-    // Usado pelo DAO para montar o catequista vindo do banco.
-    public static Catequista reconstituir(int id, String nome, String cpf, String telefone, String email,
-                                          Integer secretariaId, Date dataInicio, Date dataFim) {
-        return new Catequista(id, nome, cpf, telefone, email, secretariaId, dataInicio, dataFim);
-    }
-
-    // GRASP Especialista: o catequista valida os próprios dados e devolve todos os erros.
+    // VALIDAR DADOS
     public List<String> validar() {
         List<String> erros = new ArrayList<>();
-        if (vazio(nome))
+
+        if (vazio(nome)) {
             erros.add("Nome é obrigatório");
-        else if (nome.length() > 100)
+        } else if (nome.length() > 100) {
             erros.add("Nome deve ter no máximo 100 caracteres");
-        if (vazio(cpf))
+        }
+
+        if (vazio(cpf)) {
             erros.add("CPF é obrigatório");
-        else if (!cpfValido(cpf))
+        } else if (!cpfValido(cpf)) {
             erros.add("CPF inválido");
-        if (!vazio(telefone) && !telefone.matches("\\d{10,11}"))
-            erros.add("Telefone inválido: informe DDD e número");
-        if (!vazio(email) && !email.matches(REGEX_EMAIL))
+        }
+
+        if (vazio(telefone)) {
+            erros.add("Telefone é obrigatório");
+        } else if (!telefone.matches("\\d{10,11}")) {
+            erros.add("Telefone inválido");
+        }
+
+        if (vazio(email)) {
+            erros.add("E-mail é obrigatório");
+        } else if (!email.matches(REGEX_EMAIL)) {
             erros.add("E-mail inválido");
-        if (secretariaId != null && secretariaId <= 0)
-            erros.add("Secretaria inválida");
-        if (dataInicio != null && dataFim != null && dataFim.before(dataInicio))
+        }
+
+        if (dataInicio == null) {
+            erros.add("Data de início é obrigatória");
+        }
+
+        if (dataInicio != null && dataFim != null
+                && dataFim.before(dataInicio)) {
             erros.add("Data de término não pode ser anterior à data de início");
+        }
+
+        if (secretariaId != null && secretariaId <= 0) {
+            erros.add("Secretaria inválida");
+        }
+
         return erros;
     }
 
-    // Catequista com data de término passada não pode receber turma.
+    // VERIFICAR SE O CATEQUISTA ESTA ATIVO
     public boolean estaAtivo() {
-        return dataFim == null || dataFim.after(new Date());
+
+        return dataFim == null ||
+                !new java.sql.Date(dataFim.getTime())
+                        .toLocalDate()
+                        .isBefore(java.time.LocalDate.now());
     }
 
-    // Persistência: a Model instancia o DAO (Control → Model → DAO).
-    // A Conexao vem da Control, que é quem faz commit/rollback.
+    // CADASTRAR
+    public boolean gravar(Conexao conexao)
+            throws SQLException {
 
-    public boolean gravar(Conexao conexao) throws SQLException {
-        IDAO<Catequista> dao = new CatequistaDAO(conexao);
-        return dao.gravar(this);
+        return obterDAO(conexao).gravar(this);
     }
 
-    public boolean alterar(Conexao conexao) throws SQLException {
-        IDAO<Catequista> dao = new CatequistaDAO(conexao);
-        return dao.alterar(this);
+    // ALTERAR
+    public boolean alterar(Conexao conexao)
+            throws SQLException {
+
+        return obterDAO(conexao).alterar(this);
     }
 
-    public boolean excluir(Conexao conexao) throws SQLException {
-        IDAO<Catequista> dao = new CatequistaDAO(conexao);
-        return dao.excluir(id);
+    // EXCLUIR
+    public boolean excluir(Conexao conexao)
+            throws SQLException {
+
+        return obterDAO(conexao).excluir(id);
     }
 
-    public Catequista buscarPorId(int id, Conexao conexao) throws SQLException {
-        IDAO<Catequista> dao = new CatequistaDAO(conexao);
-        return dao.buscarPorId(id);
+    // BUSCAR POR ID
+    public Catequista buscarPorId(
+            int id,
+            Conexao conexao
+    ) throws SQLException {
+
+        return obterDAO(conexao).buscarPorId(id);
     }
 
-    public List<Catequista> buscarTodos(Conexao conexao) throws SQLException {
-        IDAO<Catequista> dao = new CatequistaDAO(conexao);
-        return dao.buscarTodos();
+    // BUSCAR TODOS
+    public List<Catequista> buscarTodos(
+            Conexao conexao
+    ) throws SQLException {
+
+        return obterDAO(conexao).buscarTodos();
     }
 
-    // Filtros da tela de consulta (nenhum por código).
-    public List<Catequista> buscar(String filtroNome, String filtroCpf, Conexao conexao) throws SQLException {
-        return new CatequistaDAO(conexao).buscar(filtroNome, filtroCpf);
+    // BUSCAR POR NOME E CPF
+    public List<Catequista> buscar(
+            String filtroNome,
+            String filtroCpf,
+            Conexao conexao
+    ) throws SQLException {
+
+        return obterDAO(conexao).buscar(
+                filtroNome,
+                filtroCpf
+        );
     }
 
-    // Outro catequista já usa este CPF?
-    public boolean cpfDuplicado(Conexao conexao) throws SQLException {
-        return new CatequistaDAO(conexao).existeCpf(cpf, id);
+    // VERIFICAR CPF DUPLICADO
+    public boolean cpfDuplicado(Conexao conexao)
+            throws SQLException {
+
+        return obterDAO(conexao).existeCpf(
+                cpf,
+                id
+        );
     }
 
-    // Catequista vinculado a turma não pode ser excluído.
-    public boolean possuiTurma(Conexao conexao) throws SQLException {
-        return new CatequistaDAO(conexao).possuiTurma(id);
+    // VERIFICAR SE POSSUI TURMA
+    public boolean possuiTurma(Conexao conexao)
+            throws SQLException {
+
+        return obterDAO(conexao).possuiTurma(id);
     }
 
+    // VERIFICAR CAMPO VAZIO
     private static boolean vazio(String valor) {
+
         return valor == null || valor.isBlank();
     }
 
+    // VALIDAR CPF
     private static boolean cpfValido(String cpf) {
-        if (!cpf.matches("\\d{11}") || cpf.matches("(\\d)\\1{10}"))
+
+        if (!cpf.matches("\\d{11}") ||
+                cpf.matches("(\\d)\\1{10}")) {
+
             return false;
-        for (int tamanho = 9; tamanho <= 10; tamanho++) {
-            int soma = 0;
-            for (int i = 0; i < tamanho; i++)
-                soma += (cpf.charAt(i) - '0') * (tamanho + 1 - i);
-            int resto = (soma * 10) % 11;
-            if (resto == 10)
-                resto = 0;
-            if (resto != cpf.charAt(tamanho) - '0')
-                return false;
         }
+
+        for (int tamanho = 9; tamanho <= 10; tamanho++) {
+
+            int soma = 0;
+
+            for (int i = 0; i < tamanho; i++) {
+
+                soma += (cpf.charAt(i) - '0') *
+                        (tamanho + 1 - i);
+            }
+
+            int resto = (soma * 10) % 11;
+
+            if (resto == 10) {
+                resto = 0;
+            }
+
+            if (resto != cpf.charAt(tamanho) - '0') {
+                return false;
+            }
+        }
+
         return true;
     }
 
+    // NORMALIZAR TEXTO
     private static String normalizar(String valor) {
-        return valor == null || valor.isBlank() ? null : valor.trim();
+
+        return valor == null || valor.isBlank()
+                ? null
+                : valor.trim();
     }
+
+    // GETTERS E SETTERS
 
     public int getId() {
         return id;

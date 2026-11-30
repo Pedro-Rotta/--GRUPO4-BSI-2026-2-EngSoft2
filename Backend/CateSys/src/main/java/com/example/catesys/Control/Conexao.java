@@ -13,6 +13,8 @@ public class Conexao {
     private Conexao() throws SQLException {
         Properties props = new Properties();
         try (InputStream in = Conexao.class.getResourceAsStream("/application.properties")) {
+            if (in == null)
+                throw new SQLException("application.properties nao encontrado");
             props.load(in);
         } catch (Exception e) {
             throw new SQLException("Não foi possível ler application.properties", e);

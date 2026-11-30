@@ -1,0 +1,123 @@
+/* F3 - TROCAR TURMA DO CATEQUIZANDO */
+
+#resultadoBusca[hidden],
+#secaoCatequizando[hidden],
+#secaoTroca[hidden],
+#dadosNovaTurma[hidden] {
+    display: none !important;
+}
+
+/* BLOCOS DE INFORMACOES */
+
+.info-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 88px;
+    padding: 16px 18px;
+    background: #e2eaf3;
+    border: 1px solid #b6c7db;
+    border-radius: 9px;
+}
+
+.info-label {
+    display: block;
+    margin-bottom: 4px;
+    color: #526b85;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.info-box strong {
+    color: #142d4c;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* FORMULARIOS */
+
+#formBusca .form-control,
+#formTroca .form-select {
+    min-height: 44px;
+}
+
+#formBusca .form-label,
+#formTroca .form-label {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* CAMPOS INVALIDOS */
+
+#formBusca .is-invalid,
+#formTroca .is-invalid {
+    border: 2px solid #dc3545;
+    background-color: #fff2f2;
+}
+
+#formBusca:has(.is-invalid) .invalid-feedback,
+#formTroca .is-invalid ~ .invalid-feedback {
+    display: block;
+}
+
+.invalid-feedback {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+/* TABELA DE CATEQUIZANDOS */
+
+#resultadoBusca table th {
+    background: #e2eaf3;
+    color: #526b85;
+    font-size: 13px;
+    text-transform: uppercase;
+}
+
+#resultadoBusca table td {
+    vertical-align: middle;
+    color: #142d4c;
+    padding: 12px;
+}
+
+#resultadoBusca tbody tr:hover td {
+    background: #f1f5f9;
+}
+
+/* VAGAS DISPONIVEIS */
+
+#novasVagas {
+    color: #197143;
+}
+
+/* MENSAGENS */
+
+#mensagem:empty {
+    display: none;
+}
+
+#mensagem {
+    margin-bottom: 20px;
+}
+
+#mensagem.alert {
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 768px) {
+    .info-box {
+        min-height: auto;
+        padding: 14px;
+    }
+
+    #formTroca .btn {
+        width: 100%;
+    }
+
+    #formTroca .d-flex {
+        flex-wrap: wrap;
+    }
+}

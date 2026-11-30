@@ -30,6 +30,7 @@ public class LancarPresencaControl {
             return ResponseEntity.badRequest().body(Map.of("erros", erros));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             Turma turma = new Turma().buscarPorId(frequencia.getTurmaId(), conexao);
             if (turma == null)
@@ -50,6 +51,7 @@ public class LancarPresencaControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @ExceptionHandler(SQLException.class)

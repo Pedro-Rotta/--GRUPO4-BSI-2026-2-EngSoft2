@@ -45,6 +45,7 @@ public class OfertarTurmaControl {
     @GetMapping("/opcoes")
     public synchronized OpcoesResponse opcoes() throws SQLException {
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             List<String> etapas = Arrays.stream(Etapa.values()).map(Enum::name).toList();
             List<OpcaoResponse> catequistas = new Catequista().buscarTodos(conexao).stream()
@@ -59,6 +60,7 @@ public class OfertarTurmaControl {
         } finally {
             conexao.rollback(); // só leitura: encerra a transação
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     // Passo 4 antecipado: horários livres no local (e para o catequista, se informado) no período.
@@ -77,6 +79,7 @@ public class OfertarTurmaControl {
         turma.setCatequistaId(valor(catequistaId));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             if (new Local().buscarPorId(localId, conexao) == null)
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -87,6 +90,7 @@ public class OfertarTurmaControl {
         } finally {
             conexao.rollback(); // só leitura
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     // Passos 3 a 6: valida, verifica agenda do local e do catequista, cria a turma e devolve o resumo.
@@ -102,6 +106,7 @@ public class OfertarTurmaControl {
             return ResponseEntity.badRequest().body(Map.of("erros", erros));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             Catequista catequista = new Catequista().buscarPorId(turma.getCatequistaId(), conexao);
             Local local = new Local().buscarPorId(turma.getLocalId(), conexao);
@@ -133,6 +138,7 @@ public class OfertarTurmaControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @ExceptionHandler(SQLException.class)

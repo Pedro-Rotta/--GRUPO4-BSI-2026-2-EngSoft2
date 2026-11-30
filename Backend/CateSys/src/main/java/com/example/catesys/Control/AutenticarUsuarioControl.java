@@ -40,6 +40,7 @@ public class AutenticarUsuarioControl {
             return ResponseEntity.badRequest().body(Map.of("erros", List.of("Informe o login e a senha")));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             Secretaria secretaria = new Secretaria().buscarPorLogin(request.login(), conexao);
             if (secretaria == null || !senhaConfere(request.senha(), secretaria.getSenha()))
@@ -52,17 +53,20 @@ public class AutenticarUsuarioControl {
         } finally {
             conexao.rollback(); // só leitura: encerra a transação
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     // A tela de login pergunta se o sistema ainda não tem usuário (primeiro acesso).
     @GetMapping("/primeiro-acesso")
     public synchronized Map<String, Boolean> primeiroAcesso() throws SQLException {
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             return Map.of("primeiroAcesso", !new Secretaria().existeAlguma(conexao));
         } finally {
             conexao.rollback();
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     // Cria o usuário de acesso total inicial. Só funciona uma vez: enquanto não existe nenhum usuário.
@@ -75,6 +79,7 @@ public class AutenticarUsuarioControl {
             return ResponseEntity.badRequest().body(Map.of("erros", erros));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             if (secretaria.existeAlguma(conexao)) {
                 conexao.rollback();
@@ -90,6 +95,7 @@ public class AutenticarUsuarioControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     // Cria um novo usuário pela tela de login. Só grava se um usuário de acesso total ativo
@@ -105,6 +111,7 @@ public class AutenticarUsuarioControl {
             return ResponseEntity.badRequest().body(Map.of("erros", erros));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             Secretaria autorizador = new Secretaria().buscarPorLogin(request.loginAutorizador(), conexao);
             if (autorizador == null || !senhaConfere(request.senhaAutorizador(), autorizador.getSenha())
@@ -122,6 +129,7 @@ public class AutenticarUsuarioControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     private ResponseEntity<?> erro(Conexao conexao, HttpStatus status, String mensagem) throws SQLException {

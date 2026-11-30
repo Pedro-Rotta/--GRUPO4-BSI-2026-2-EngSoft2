@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# Nunca versionar credenciais do banco e do JWT
+src/main/resources/application.properties

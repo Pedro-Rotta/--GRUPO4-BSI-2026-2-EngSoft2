@@ -39,6 +39,7 @@ public class GerenciarCatequizandoControl {
             return ResponseEntity.badRequest().body(Map.of("erros", erros));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             catequizando.gravar(conexao);                // a Model instancia o DAO
             conexao.commit();
@@ -47,6 +48,7 @@ public class GerenciarCatequizandoControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @PutMapping("/{id}")
@@ -60,6 +62,7 @@ public class GerenciarCatequizandoControl {
             return ResponseEntity.badRequest().body(Map.of("erros", erros));
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             if (!catequizando.alterar(conexao)) {
                 conexao.rollback();
@@ -71,12 +74,14 @@ public class GerenciarCatequizandoControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @DeleteMapping("/{id}")
     public synchronized ResponseEntity<?> excluir(@PathVariable int id) throws SQLException {
         Catequizando catequizando = new Catequizando(id);
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             if (catequizando.possuiMatricula(conexao)) {
                 conexao.rollback();
@@ -93,11 +98,13 @@ public class GerenciarCatequizandoControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @GetMapping("/{id}")
     public synchronized ResponseEntity<?> buscarPorId(@PathVariable int id) throws SQLException {
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             Catequizando catequizando = new Catequizando().buscarPorId(id, conexao);
             if (catequizando == null)
@@ -106,18 +113,21 @@ public class GerenciarCatequizandoControl {
         } finally {
             conexao.rollback(); // só leitura: encerra a transação
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @GetMapping
     public synchronized List<CatequizandoResponse> buscar(@RequestParam(required = false) String nome,
                                                           @RequestParam(required = false) String responsavel) throws SQLException {
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             List<Catequizando> lista = new Catequizando().buscar(nome, responsavel, conexao);
             return lista.stream().map(this::converter).toList();
         } finally {
             conexao.rollback();
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     @ExceptionHandler(SQLException.class)

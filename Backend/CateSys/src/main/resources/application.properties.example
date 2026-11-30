@@ -1,10 +1,7 @@
 spring.application.name=CateSys
-
-# Banco PostgreSQL (Neon), acessado por JDBC puro pela classe Control.Conexao
-db.url=jdbc:postgresql://<host>/CateSys?sslmode=require
-db.user=<usuario>
-db.password=<senha>
+# Exemplo seguro: substitua valores no application.properties local.
+db.url=jdbc:postgresql://SEU_HOST/SEU_BANCO?sslmode=require
+db.user=SEU_USUARIO
+db.password=SUA_SENHA
 spring.docker.compose.enabled=false
-
-# Chave usada para assinar o token JWT do login
-api.security.token.secret=<chave_secreta>
+api.security.token.secret=SUBSTITUA_POR_UMA_CHAVE_FORTE_E_PRIVADA

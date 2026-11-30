@@ -26,6 +26,7 @@ public class GerenciarParametrizacaoControl {
     public synchronized ResponseEntity<?> buscar() throws SQLException {
         Parametrizacao model = new Parametrizacao();     // Control instancia a Model
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             if (!model.buscar(conexao)) {                // a Model instancia o DAO
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -35,6 +36,7 @@ public class GerenciarParametrizacaoControl {
         } finally {
             conexao.rollback();  // só leitura, encerra a transação
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     // Se a tabela está vazia insere (201), senão altera (200).
@@ -50,6 +52,7 @@ public class GerenciarParametrizacaoControl {
         }
 
         Conexao conexao = Conexao.getInstancia();
+        synchronized (conexao) {
         try {
             boolean inseriu = model.salvar(conexao);
             conexao.commit();
@@ -62,6 +65,7 @@ public class GerenciarParametrizacaoControl {
             conexao.rollback();
             throw e;
         }
+        } // fim do bloqueio da transacao compartilhada
     }
 
     private Map<String, Object> converter(Parametrizacao p) {

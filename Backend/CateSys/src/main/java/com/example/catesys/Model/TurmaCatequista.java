@@ -1,3 +1,4 @@
+
 package com.example.catesys.Model;
 
 import com.example.catesys.Control.Conexao;
@@ -6,45 +7,119 @@ import com.example.catesys.DAO.TurmaCatequistaDAO;
 import java.sql.SQLException;
 import java.util.List;
 
-// Vínculo entre catequista e turma (tabela turma_catequista).
 public class TurmaCatequista {
+
     private int catequistaId;
     private int turmaId;
 
-    // A Control instancia o vínculo atual (turma + catequista).
-    public TurmaCatequista(int catequistaId, int turmaId) {
+    private transient TurmaCatequistaDAO dao;
+
+    // CONSTRUTOR PADRAO
+    public TurmaCatequista() {
+    }
+
+    // CONSTRUTOR PARA REPRESENTAR O VINCULO
+    public TurmaCatequista(
+            int catequistaId,
+            int turmaId
+    ) {
         this.catequistaId = catequistaId;
         this.turmaId = turmaId;
     }
 
-    // Consultas: a Control instancia uma Model vazia e chama a busca.
-    public TurmaCatequista() {
+    // CONSTRUTOR COM CONEXAO
+    // A MODEL INSTANCIA A DAO
+    public TurmaCatequista(Conexao conexao) {
+
+        this.dao = new TurmaCatequistaDAO(conexao);
     }
 
+    // CONSTRUTOR COM DADOS E CONEXAO
+    public TurmaCatequista(
+            int catequistaId,
+            int turmaId,
+            Conexao conexao
+    ) {
+        this.catequistaId = catequistaId;
+        this.turmaId = turmaId;
+
+        this.dao = new TurmaCatequistaDAO(conexao);
+    }
+
+    // COMPATIBILIDADE COM METODOS ANTIGOS
+    private TurmaCatequistaDAO obterDAO(
+            Conexao conexao
+    ) {
+
+        if (dao == null) {
+            dao = new TurmaCatequistaDAO(conexao);
+        }
+
+        return dao;
+    }
+
+    // VALIDAR VINCULO
     public List<String> validar() {
-        return turmaId > 0 && catequistaId > 0 ? List.of() : List.of("Turma e catequista são obrigatórios");
+
+        if (turmaId <= 0 || catequistaId <= 0) {
+            return List.of(
+                    "Turma e catequista sao obrigatorios"
+            );
+        }
+
+        return List.of();
     }
 
-    // Persistência: a Model instancia o DAO com a Conexao recebida da Control.
+    // CADASTRAR VINCULO
+    public boolean gravar(Conexao conexao)
+            throws SQLException {
 
-    // Vincula o catequista à turma (turma que ainda não tinha catequista).
-    public boolean gravar(Conexao conexao) throws SQLException {
-        return new TurmaCatequistaDAO(conexao).gravar(this);
+        return obterDAO(conexao).gravar(this);
     }
 
-    public boolean existe(Conexao conexao) throws SQLException {
-        return new TurmaCatequistaDAO(conexao).existeVinculo(this);
+    // VERIFICAR VINCULO EXISTENTE
+    public boolean existe(Conexao conexao)
+            throws SQLException {
+
+        return obterDAO(conexao).existeVinculo(this);
     }
 
-    // Troca só este vínculo: o catequista atual sai e o novo entra na mesma turma.
-    public boolean trocarPor(int novoCatequistaId, Conexao conexao) throws SQLException {
-        return new TurmaCatequistaDAO(conexao).trocarCatequista(this, novoCatequistaId);
+    // TROCAR CATEQUISTA
+    public boolean trocarPor(
+            int novoCatequistaId,
+            Conexao conexao
+    ) throws SQLException {
+
+        return obterDAO(conexao).trocarCatequista(
+                this,
+                novoCatequistaId
+        );
     }
 
-    public List<TurmaCatequista> buscarPorTurma(int turmaId, Conexao conexao) throws SQLException {
-        return new TurmaCatequistaDAO(conexao).buscarPorTurma(turmaId);
+    // CONSULTAR CATEQUISTAS DA TURMA
+    public List<TurmaCatequista> buscarPorTurma(
+            int turmaId,
+            Conexao conexao
+    ) throws SQLException {
+
+        return obterDAO(conexao).buscarPorTurma(
+                turmaId
+        );
     }
 
+    // VERIFICAR CONFLITO DE HORARIO
+    public boolean possuiConflitoHorario(
+            int novoCatequistaId,
+            Conexao conexao
+    ) throws SQLException {
+
+        return obterDAO(conexao).possuiConflitoHorario(
+                turmaId,
+                novoCatequistaId
+        );
+    }
+
+    // GETTERS E SETTERS
     public int getCatequistaId() {
         return catequistaId;
     }

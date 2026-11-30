@@ -1,4 +1,3 @@
-
 const API_URL = "/api/catequistas";
 const pagina = document.body.dataset.pagina;
 
@@ -88,6 +87,8 @@ function formatarData(data) {
     return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
+// MENSAGENS
+
 function mostrarMensagem(texto, tipo = "erro") {
     const area = elemento("mensagem");
 
@@ -113,28 +114,32 @@ async function requisicao(url, opcoes = {}) {
 
     try {
         resposta = await fetch(url, opcoes);
+
     } catch (erro) {
-        throw new Error(
-            "Não foi possível conectar ao servidor."
-        );
+        throw new Error("Não foi possível conectar ao servidor.");
     }
 
     if (!resposta.ok) {
         const texto = await resposta.text();
         let detalhe = texto;
+        let erros = [];
 
         try {
             const json = JSON.parse(texto);
 
+            if (Array.isArray(json.erros)) {
+                erros = json.erros;
+            }
+
             detalhe =
-                (Array.isArray(json.erros) && json.erros.join(" ")) ||
+                (erros.length && erros.join(" ")) ||
                 json.message ||
                 json.detail ||
                 json.error ||
                 texto;
 
         } catch (erro) {
-            // O servidor pode devolver texto simples.
+            // O servidor pode retornar texto simples.
         }
 
         const erro = new Error(
@@ -142,6 +147,7 @@ async function requisicao(url, opcoes = {}) {
         );
 
         erro.status = resposta.status;
+        erro.erros = erros;
 
         throw erro;
     }
@@ -155,7 +161,7 @@ async function requisicao(url, opcoes = {}) {
     return texto ? JSON.parse(texto) : null;
 }
 
-// VALIDAÇÃO VISUAL
+// VALIDACAO VISUAL
 
 function limparErroCampo(campo) {
     if (!campo) return;
@@ -200,7 +206,9 @@ function marcarErro(campo, texto) {
 }
 
 function identificarCampo(texto) {
-    const t = texto.toLowerCase();
+    const t = texto.toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
 
     if (t.includes("cpf")) {
         return elemento("cpf");
@@ -222,15 +230,12 @@ function identificarCampo(texto) {
         return elemento("secretariaId");
     }
 
-    if (t.includes("data inicio") ||
-        t.includes("data início")) {
-        return elemento("dataInicio");
+    if (t.includes("termino") || t.includes("data fim")) {
+        return elemento("dataFim");
     }
 
-    if (t.includes("data") ||
-        t.includes("término") ||
-        t.includes("termino")) {
-        return elemento("dataFim");
+    if (t.includes("data inicio") || t.includes("data de inicio")) {
+        return elemento("dataInicio");
     }
 
     return null;
@@ -241,14 +246,144 @@ function mostrarErroFormulario(erro) {
 
     mostrarMensagem(texto);
 
-    const campo = identificarCampo(texto);
+    const mensagens = erro.erros?.length
+        ? erro.erros
+        : [texto];
 
-    if (campo) {
-        marcarErro(campo, texto);
-    }
+    mensagens.forEach(mensagem => {
+        const campo = identificarCampo(mensagem);
+
+        if (campo) {
+            marcarErro(campo, mensagem);
+        }
+    });
 }
 
-// VALIDAÇÃO COMPLETA DO FORMULÁRIO
+// VALIDAR CAMPO
+
+function obterErroCampo(campo) {
+    const id = campo.id;
+    const valor = campo.value.trim();
+
+    // NOME
+
+    if (id === "nome") {
+        if (!valor) {
+            return "Nome obrigatório.";
+        }
+
+        if (valor.length > 100) {
+            return "Nome deve ter no máximo 100 caracteres.";
+        }
+    }
+
+    // CPF
+
+    if (id === "cpf") {
+        if (!somenteNumeros(valor)) {
+            return "CPF obrigatório.";
+        }
+
+        if (!cpfValido(valor)) {
+            return "Informe um CPF válido.";
+        }
+    }
+
+    // TELEFONE OBRIGATORIO
+
+    if (id === "telefone") {
+        const numeros = somenteNumeros(valor);
+
+        if (!numeros) {
+            return "Telefone obrigatório.";
+        }
+
+        if (numeros.length !== 10 && numeros.length !== 11) {
+            return "Telefone deve ter 10 ou 11 números.";
+        }
+    }
+
+    // EMAIL OBRIGATORIO
+
+    if (id === "email") {
+        if (!valor) {
+            return "E-mail obrigatório.";
+        }
+
+        const regex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+        if (!regex.test(valor) || !campo.checkValidity()) {
+            return "Informe um e-mail válido.";
+        }
+    }
+
+    // DATA DE INICIO OBRIGATORIA
+
+    if (id === "dataInicio") {
+        if (campo.validity.badInput) {
+            return "Data de início inválida.";
+        }
+
+        if (!valor) {
+            return "Data de início obrigatória.";
+        }
+
+        if (!campo.checkValidity()) {
+            return "Data de início inválida.";
+        }
+    }
+
+    // DATA DE TERMINO OPCIONAL
+
+    if (id === "dataFim") {
+        const inicio = elemento("dataInicio").value;
+
+        if (!campo.checkValidity()) {
+            return "Data de término inválida.";
+        }
+
+        if (inicio && valor && valor < inicio) {
+            return "Data de término não pode ser anterior à data de início.";
+        }
+    }
+
+    // SECRETARIA OPCIONAL
+
+    if (id === "secretariaId") {
+        if (!campo.disabled && !campo.checkValidity()) {
+            return "Informe um ID de secretaria válido.";
+        }
+    }
+
+    // OUTRAS VALIDACOES DO HTML
+
+    if (!campo.checkValidity()) {
+        return "Preencha corretamente este campo.";
+    }
+
+    return "";
+}
+
+// VALIDAR CAMPO INDIVIDUAL
+
+function validarCampoIndividual(campo) {
+    limparErroCampo(campo);
+
+    const erro = obterErroCampo(campo);
+
+    if (erro) {
+        marcarErro(campo, erro);
+    }
+
+    // Revalidar término quando a data inicial mudar.
+    if (campo.id === "dataInicio") {
+        validarCampoIndividual(elemento("dataFim"));
+    }
+
+    return !erro;
+}
+
+// VALIDAR FORMULARIO COMPLETO
 
 function validarFormulario() {
     const formulario = elemento("formCatequista");
@@ -257,134 +392,30 @@ function validarFormulario() {
 
     limparTodosErros();
 
-    let valido = true;
     let primeiroInvalido = null;
 
-    function adicionarErro(id, mensagem) {
-        const campo = elemento(id);
-
-        marcarErro(campo, mensagem);
-
-        if (!primeiroInvalido) {
-            primeiroInvalido = campo;
-        }
-
-        valido = false;
-    }
-
-    const nome = elemento("nome").value.trim();
-    const cpf = elemento("cpf").value;
-    const telefone = somenteNumeros(
-        elemento("telefone").value
-    );
-    const email = elemento("email").value.trim();
-    const dataInicio = elemento("dataInicio").value;
-    const dataFim = elemento("dataFim").value;
-    const secretaria = elemento("secretariaId");
-
-    // NOME
-
-    if (!nome) {
-        adicionarErro(
-            "nome",
-            "Nome obrigatório."
-        );
-    }
-
-    // CPF
-
-    if (!somenteNumeros(cpf)) {
-        adicionarErro(
-            "cpf",
-            "CPF obrigatório."
-        );
-
-    } else if (!cpfValido(cpf)) {
-        adicionarErro(
-            "cpf",
-            "Informe um CPF válido."
-        );
-    }
-
-    // TELEFONE OPCIONAL
-
-    if (telefone.length > 0 &&
-        telefone.length !== 10 &&
-        telefone.length !== 11) {
-
-        adicionarErro(
-            "telefone",
-            "Telefone deve ter 10 ou 11 números."
-        );
-    }
-
-    // EMAIL OPCIONAL
-
-    if (email && !elemento("email").checkValidity()) {
-        adicionarErro(
-            "email",
-            "Informe um e-mail válido."
-        );
-    }
-
-    // DATAS OPCIONAIS
-
-    if (dataInicio && !elemento("dataInicio").checkValidity()) {
-        adicionarErro(
-            "dataInicio",
-            "Data de início inválida."
-        );
-    }
-
-    if (dataFim && !elemento("dataFim").checkValidity()) {
-        adicionarErro(
-            "dataFim",
-            "Data de término inválida."
-        );
-    }
-
-    if (dataInicio && dataFim && dataFim < dataInicio) {
-        adicionarErro(
-            "dataFim",
-            "Data fim não pode ser anterior à data início."
-        );
-    }
-
-    // SECRETARIA OPCIONAL
-
-    if (!secretaria.disabled &&
-        !secretaria.checkValidity()) {
-
-        adicionarErro(
-            "secretariaId",
-            "Informe um ID de secretaria válido."
-        );
-    }
-
-    // VERIFICAR OUTRAS REGRAS NATIVAS DO HTML
-
-    formulario.querySelectorAll(
+    const campos = formulario.querySelectorAll(
         "input:not([type='hidden']):not(:disabled)"
-    ).forEach(campo => {
+    );
 
-        if (!campo.checkValidity() &&
-            !campo.classList.contains("campo-invalido")) {
+    campos.forEach(campo => {
+        const erro = obterErroCampo(campo);
 
-            adicionarErro(
-                campo.id,
-                "Preencha corretamente este campo."
-            );
+        if (erro) {
+            marcarErro(campo, erro);
+
+            if (!primeiroInvalido) {
+                primeiroInvalido = campo;
+            }
         }
     });
 
-    if (!valido) {
+    if (primeiroInvalido) {
         mostrarMensagem(
             "Existem campos inválidos. Corrija os campos destacados."
         );
 
-        if (primeiroInvalido) {
-            primeiroInvalido.focus();
-        }
+        primeiroInvalido.focus();
 
         return false;
     }
@@ -394,84 +425,50 @@ function validarFormulario() {
     return true;
 }
 
-// DADOS DE CADASTRO
+// OBTER DADOS DO FORMULARIO
 
 function obterDados() {
     return {
         nome: elemento("nome").value.trim(),
-
-        cpf: somenteNumeros(
-            elemento("cpf").value
-        ),
-
-        telefone: somenteNumeros(
-            elemento("telefone").value
-        ),
-
+        cpf: somenteNumeros(elemento("cpf").value),
+        telefone: somenteNumeros(elemento("telefone").value),
         email: elemento("email").value.trim(),
 
-        secretariaId:
-            elemento("secretariaId").value
-                ? Number(elemento("secretariaId").value)
-                : null,
+        secretariaId: elemento("secretariaId").value
+            ? Number(elemento("secretariaId").value)
+            : null,
 
-        dataInicio:
-            elemento("dataInicio").value || null,
-
-        dataFim:
-            elemento("dataFim").value || null
+        dataInicio: elemento("dataInicio").value || null,
+        dataFim: elemento("dataFim").value || null
     };
 }
 
 // CARREGAR EDICAO
 
 async function carregarEdicao(id) {
-    const catequista = await requisicao(
-        `${API_URL}/${id}`
-    );
+    const catequista = await requisicao(`${API_URL}/${id}`);
 
-    elemento("catequistaId").value =
-        catequista.id;
+    elemento("catequistaId").value = catequista.id;
+    elemento("nome").value = catequista.nome || "";
+    elemento("cpf").value = mascaraCpf(catequista.cpf);
+    elemento("telefone").value = mascaraTelefone(catequista.telefone);
+    elemento("email").value = catequista.email || "";
+    elemento("dataInicio").value = catequista.dataInicio || "";
+    elemento("dataFim").value = catequista.dataFim || "";
+    elemento("secretariaId").value = catequista.secretariaId ?? "";
 
-    elemento("nome").value =
-        catequista.nome || "";
-
-    elemento("cpf").value =
-        mascaraCpf(catequista.cpf);
-
-    elemento("telefone").value =
-        mascaraTelefone(catequista.telefone);
-
-    elemento("email").value =
-        catequista.email || "";
-
-    elemento("dataInicio").value =
-        catequista.dataInicio || "";
-
-    elemento("dataFim").value =
-        catequista.dataFim || "";
-
-    elemento("secretariaId").value =
-        catequista.secretariaId ?? "";
-
-    elemento("tituloFormulario").textContent =
-        "Editar Catequista";
-
-    elemento("caminhoAtual").textContent =
-        "Editar Catequista";
-
-    elemento("btnSalvar").textContent =
-        "Salvar alterações";
+    elemento("tituloFormulario").textContent = "Editar Catequista";
+    elemento("caminhoAtual").textContent = "Editar Catequista";
+    elemento("btnSalvar").textContent = "Salvar alterações";
 }
 
-// SALVAR CADASTRO OU EDICAO
+// SALVAR CADASTRO OU ALTERACAO
 
 async function salvarCadastro(evento) {
     evento.preventDefault();
 
     limparMensagem();
 
-    // Valida todos os campos antes de enviar.
     if (!validarFormulario()) {
         return;
     }
@@ -497,8 +494,7 @@ async function salvarCadastro(evento) {
             }
         );
 
-        window.location.href =
-            "/html/consultar-catequistas.html";
+        window.location.href = "/html/consultar-catequistas.html";
 
     } catch (erro) {
         mostrarErroFormulario(erro);
@@ -508,15 +504,11 @@ async function salvarCadastro(evento) {
     }
 }
 
-// INICIALIZAR PAGINA DE CADASTRO
+// INICIAR CADASTRO
 
 function iniciarCadastro() {
     const formulario = elemento("formCatequista");
-
-    const parametros = new URLSearchParams(
-        window.location.search
-    );
-
+    const parametros = new URLSearchParams(window.location.search);
     const id = parametros.get("id");
 
     const cpf = elemento("cpf");
@@ -527,72 +519,49 @@ function iniciarCadastro() {
     });
 
     telefone.addEventListener("input", () => {
-        telefone.value = mascaraTelefone(
-            telefone.value
-        );
+        telefone.value = mascaraTelefone(telefone.value);
     });
 
-    // Atualiza os erros conforme o usuario corrige.
+    // Atualizar os erros conforme o usuário corrige.
 
-    formulario.querySelectorAll("input").forEach(campo => {
+    formulario.querySelectorAll("input:not([type='hidden'])")
+        .forEach(campo => {
 
-        campo.addEventListener("input", () => {
-            limparErroCampo(campo);
+            function atualizarValidacao() {
+                limparErroCampo(campo);
 
-            if (formulario.classList.contains(
-                "tentou-enviar"
-            )) {
-                validarCampoIndividual(campo);
+                if (formulario.classList.contains("tentou-enviar")) {
+                    validarCampoIndividual(campo);
+                }
             }
+
+            campo.addEventListener("input", atualizarValidacao);
+            campo.addEventListener("change", atualizarValidacao);
         });
 
-        campo.addEventListener("change", () => {
-            limparErroCampo(campo);
+    formulario.addEventListener("submit", salvarCadastro);
 
-            if (formulario.classList.contains(
-                "tentou-enviar"
-            )) {
-                validarCampoIndividual(campo);
-            }
-        });
-    });
+    elemento("btnLimpar").addEventListener("click", () => {
+        if (id) {
+            window.location.reload();
 
-    formulario.addEventListener(
-        "submit",
-        salvarCadastro
-    );
+        } else {
+            formulario.reset();
+            formulario.classList.remove("tentou-enviar");
 
-    elemento("btnLimpar").addEventListener(
-        "click",
-        () => {
-
-            if (id) {
-                window.location.reload();
-
-            } else {
-                formulario.reset();
-
-                formulario.classList.remove(
-                    "tentou-enviar"
-                );
-
-                limparTodosErros();
-                limparMensagem();
-            }
+            limparTodosErros();
+            limparMensagem();
         }
-    );
+    });
 
     if (id) {
         if (!/^[1-9]\d*$/.test(id)) {
-            mostrarMensagem(
-                "ID do catequista inválido."
-            );
+            mostrarMensagem("ID do catequista inválido.");
 
-            formulario.querySelectorAll(
-                "input, button"
-            ).forEach(campo => {
-                campo.disabled = true;
-            });
+            formulario.querySelectorAll("input, button")
+                .forEach(campo => {
+                    campo.disabled = true;
+                });
 
             return;
         }
@@ -600,75 +569,11 @@ function iniciarCadastro() {
         carregarEdicao(id).catch(erro => {
             mostrarMensagem(erro.message);
 
-            formulario.querySelectorAll(
-                "input, button"
-            ).forEach(campo => {
-                campo.disabled = true;
-            });
+            formulario.querySelectorAll("input, button")
+                .forEach(campo => {
+                    campo.disabled = true;
+                });
         });
-    }
-}
-
-// VALIDAR CAMPO APOS CORRECAO
-
-function validarCampoIndividual(campo) {
-    const id = campo.id;
-    const valor = campo.value.trim();
-
-    let erro = "";
-
-    if (id === "nome" && !valor) {
-        erro = "Nome obrigatório.";
-    }
-
-    if (id === "cpf") {
-        if (!somenteNumeros(valor)) {
-            erro = "CPF obrigatório.";
-        } else if (!cpfValido(valor)) {
-            erro = "Informe um CPF válido.";
-        }
-    }
-
-    if (id === "telefone") {
-        const numeros = somenteNumeros(valor);
-
-        if (numeros &&
-            numeros.length !== 10 &&
-            numeros.length !== 11) {
-
-            erro = "Telefone deve ter 10 ou 11 números.";
-        }
-    }
-
-    if (id === "email" &&
-        valor &&
-        !campo.checkValidity()) {
-
-        erro = "Informe um e-mail válido.";
-    }
-
-    if (id === "dataFim") {
-        const inicio = elemento("dataInicio").value;
-
-        if (inicio && valor && valor < inicio) {
-            erro = "Data fim não pode ser anterior à data início.";
-        }
-    }
-
-    if (!erro && !campo.checkValidity()) {
-        erro = "Preencha corretamente este campo.";
-    }
-
-    if (erro) {
-        marcarErro(campo, erro);
-    }
-
-    // Se dataInicio mudou, revalidar dataFim.
-    if (id === "dataInicio") {
-        const fim = elemento("dataFim");
-
-        limparErroCampo(fim);
-        validarCampoIndividual(fim);
     }
 }
 
@@ -697,8 +602,7 @@ function renderizarTabela(catequistas) {
         const celula = document.createElement("td");
 
         celula.colSpan = 7;
-        celula.textContent =
-            "Nenhum catequista encontrado.";
+        celula.textContent = "Nenhum catequista encontrado.";
 
         linha.appendChild(celula);
         tabela.appendChild(linha);
@@ -709,7 +613,6 @@ function renderizarTabela(catequistas) {
     catequistas.forEach(c => {
         const linha = document.createElement("tr");
 
-        // ID utilizado internamente, sem exibir coluna.
         criarCelula(linha, c.nome);
         criarCelula(linha, mascaraCpf(c.cpf));
         criarCelula(linha, mascaraTelefone(c.telefone));
@@ -718,6 +621,8 @@ function renderizarTabela(catequistas) {
         criarCelula(linha, formatarData(c.dataFim));
 
         const acoes = document.createElement("td");
+
+        // BOTAO EDITAR
 
         const editar = document.createElement("button");
 
@@ -729,6 +634,8 @@ function renderizarTabela(catequistas) {
             window.location.href =
                 `/html/cadastrar-catequista.html?id=${c.id}`;
         });
+
+        // BOTAO EXCLUIR
 
         const excluir = document.createElement("button");
 
@@ -747,6 +654,8 @@ function renderizarTabela(catequistas) {
     });
 }
 
+// LISTAR CATEQUISTAS
+
 async function listarCatequistas() {
     try {
         const lista = await requisicao(API_URL);
@@ -757,6 +666,8 @@ async function listarCatequistas() {
         mostrarMensagem(erro.message);
     }
 }
+
+// PESQUISAR POR NOME OU CPF
 
 async function pesquisarCatequistas() {
     limparMensagem();
@@ -776,12 +687,8 @@ async function pesquisarCatequistas() {
             const cpf = somenteNumeros(valor);
 
             if (!cpf) {
-                throw new Error(
-                    "Informe ao menos um número do CPF."
-                );
+                throw new Error("Informe ao menos um número do CPF.");
             }
-
-            // Pesquisa parcial: retorna uma lista.
 
             lista = await requisicao(
                 `${API_URL}?cpf=${encodeURIComponent(cpf)}`
@@ -796,9 +703,7 @@ async function pesquisarCatequistas() {
         renderizarTabela(lista);
 
         if (!lista.length) {
-            mostrarMensagem(
-                "Nenhum catequista encontrado."
-            );
+            mostrarMensagem("Nenhum catequista encontrado.");
         }
 
     } catch (erro) {
@@ -809,19 +714,14 @@ async function pesquisarCatequistas() {
 // EXCLUIR CATEQUISTA
 
 async function excluirCatequista(id, nome) {
-    if (!confirm(
-        `Deseja excluir o catequista "${nome}"?`
-    )) {
+    if (!confirm(`Deseja excluir o catequista "${nome}"?`)) {
         return;
     }
 
     try {
-        await requisicao(
-            `${API_URL}/${id}`,
-            {
-                method: "DELETE"
-            }
-        );
+        await requisicao(`${API_URL}/${id}`, {
+            method: "DELETE"
+        });
 
         await listarCatequistas();
 
@@ -875,15 +775,12 @@ function iniciarConsulta() {
         pesquisarCatequistas
     );
 
-    elemento("btnListar").addEventListener(
-        "click",
-        () => {
-            valor.value = "";
+    elemento("btnListar").addEventListener("click", () => {
+        valor.value = "";
 
-            limparMensagem();
-            listarCatequistas();
-        }
-    );
+        limparMensagem();
+        listarCatequistas();
+    });
 
     listarCatequistas();
 }
