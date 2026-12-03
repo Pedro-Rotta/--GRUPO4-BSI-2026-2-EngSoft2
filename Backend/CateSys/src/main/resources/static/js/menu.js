@@ -23,6 +23,8 @@ document.addEventListener("DOMContentLoaded", () => {
             relacionadas: ["/html/ofertar-turma.html", "/html/editar-turma.html",
                          "/html/cadastrar-turma.html", "/html/trocar-catequista-turma.html"]
         },
+        { titulo: "Matricular", url: "/html/matricula.html", icone: "bi-journal-check" },
+        { titulo: "Desmatricular", url: "/html/desmatricula.html", icone: "bi-journal-x" },
         { titulo: "Salas e locais", url: "/html/salas.html", icone: "bi-building" },
         { titulo: "Presença", url: "/html/presenca.html", icone: "bi-calendar-check" },
         { titulo: "Justificativas", url: "/html/justificativas.html", icone: "bi-file-earmark-text" },
