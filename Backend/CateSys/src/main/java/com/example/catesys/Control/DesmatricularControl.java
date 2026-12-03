@@ -23,7 +23,7 @@ public class DesmatricularControl {
     @GetMapping("/catequizandos-matriculados")
     public synchronized ResponseEntity<?> catequizandosMatriculados() throws SQLException {
         Conexao conexao = Conexao.getInstancia();                           // a Control abre a conexão
-        Matricula model = new Matricula(conexao.getConnection());           // a Control instancia a Model
+        Matricula model = new Matricula(conexao);           // a Control instancia a Model
         try {
             return ResponseEntity.ok(model.listarCatequizandosComMatriculaAtiva());
         } finally {
@@ -35,7 +35,7 @@ public class DesmatricularControl {
     @PostMapping
     public synchronized ResponseEntity<?> desmatricular(@RequestBody Map<String, Object> dados) throws SQLException {
         Conexao conexao = Conexao.getInstancia();
-        Matricula model = new Matricula(conexao.getConnection());
+        Matricula model = new Matricula(conexao);
         try {
             Object motivo = dados.get("motivo");
             Map<String, String> erros = model.desmatricular(

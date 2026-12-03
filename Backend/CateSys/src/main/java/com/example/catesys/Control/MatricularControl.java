@@ -1,8 +1,10 @@
 package com.example.catesys.Control;
 
 import com.example.catesys.Model.Matricula;
+import com.example.catesys.Model.Secretaria;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 // Caso de uso: matricular catequizando.
@@ -20,14 +23,11 @@ import java.util.Map;
 @RequestMapping("/api/matriculas")
 public class MatricularControl {
 
-    // Provisório: a secretária "admin" do banco. Quando o login existir, troca pela secretária logada.
-    private static final int SECRETARIA_PROVISORIA = 3;
-
     // Catequizandos que ainda podem ser matriculados
     @GetMapping("/catequizandos-disponiveis")
     public synchronized ResponseEntity<?> catequizandosDisponiveis() throws SQLException {
         Conexao conexao = Conexao.getInstancia();                           // a Control abre a conexão
-        Matricula model = new Matricula(conexao.getConnection());           // a Control instancia a Model
+        Matricula model = new Matricula(conexao);           // a Control instancia a Model
         try {
             return ResponseEntity.ok(model.listarCatequizandosSemMatriculaAtiva());
         } finally {
@@ -39,7 +39,7 @@ public class MatricularControl {
     @GetMapping("/turmas-com-vaga")
     public synchronized ResponseEntity<?> turmasComVaga() throws SQLException {
         Conexao conexao = Conexao.getInstancia();
-        Matricula model = new Matricula(conexao.getConnection());
+        Matricula model = new Matricula(conexao);
         try {
             return ResponseEntity.ok(model.listarTurmasComVaga());
         } finally {
@@ -49,12 +49,22 @@ public class MatricularControl {
 
     // Recebe {"catequizandoId": 29, "turmaId": 17}. Devolve 201 se matriculou ou 400 com os erros por campo.
     @PostMapping
-    public synchronized ResponseEntity<?> matricular(@RequestBody Map<String, Object> dados) throws SQLException {
+    // O login vem do token JWT (e-mail da secretária logada), lido pelo SecurityFilter.
+    public synchronized ResponseEntity<?> matricular(@RequestBody Map<String, Object> dados,
+                                                     @AuthenticationPrincipal String login) throws SQLException {
         Conexao conexao = Conexao.getInstancia();
-        Matricula model = new Matricula(conexao.getConnection());
+        Matricula model = new Matricula(conexao);
         try {
+            // A matrícula fica registrada em nome da secretária logada
+            Secretaria secretaria = new Secretaria().buscarPorLogin(login, conexao);
+            if (secretaria == null) {
+                conexao.rollback();
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("erros", List.of("Secretária logada não encontrada. Entre novamente.")));
+            }
+
             Map<String, String> erros = model.matricular(
-                    inteiro(dados.get("catequizandoId")), inteiro(dados.get("turmaId")), SECRETARIA_PROVISORIA);
+                    inteiro(dados.get("catequizandoId")), inteiro(dados.get("turmaId")), secretaria.getId());
             if (!erros.isEmpty()) {
                 conexao.rollback();
                 return ResponseEntity.badRequest().body(Map.of("erros", erros));

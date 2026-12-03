@@ -1,5 +1,6 @@
 package com.example.catesys.DAO;
 
+import com.example.catesys.Control.Conexao;
 import com.example.catesys.Model.Enums.StatusMatricula;
 import com.example.catesys.Model.Matricula;
 
@@ -18,11 +19,11 @@ public class MatriculaDAO {
     // No banco o status fica gravado com o nome do enum (ATIVA/DESISTENTE)
     private static final String ATIVA = StatusMatricula.ATIVA.name();
 
-    // A conexão vem pronta da Control
+    // A Conexao (Singleton) vem da Control, repassada pela Model
     private final Connection conn;
 
-    public MatriculaDAO(Connection conn) {
-        this.conn = conn;
+    public MatriculaDAO(Conexao conexao) {
+        this.conn = conexao.getConnection();
     }
 
     // ---------- Consultas que a Model usa para conferir as regras ----------

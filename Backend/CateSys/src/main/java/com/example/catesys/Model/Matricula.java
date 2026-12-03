@@ -1,9 +1,9 @@
 package com.example.catesys.Model;
 
+import com.example.catesys.Control.Conexao;
 import com.example.catesys.DAO.MatriculaDAO;
 import com.example.catesys.Model.Enums.StatusMatricula;
 
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -34,9 +34,9 @@ public class Matricula {
         this.secretariaId = secretariaId;
     }
 
-    // Usado pela Control, ela entrega a conexão e a Model cria o DAO
-    public Matricula(Connection conn) {
-        this.dao = new MatriculaDAO(conn);
+    // Usado pela Control: ela entrega a Conexao (Singleton) e a Model cria o DAO
+    public Matricula(Conexao conexao) {
+        this.dao = new MatriculaDAO(conexao);
     }
 
     // ---------- F1: Matricular ----------
