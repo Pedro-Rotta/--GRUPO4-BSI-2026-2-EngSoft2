@@ -8,12 +8,6 @@ import java.util.Map;
 
 public class TrocaTurma {
 
-    private final TrocaTurmaDAO dao;
-
-    public TrocaTurma(Conexao conexao) {
-        this.dao = new TrocaTurmaDAO(conexao);
-    }
-
     public record MatriculaAtiva(
             int id,
             int catequizandoId,
@@ -28,14 +22,16 @@ public class TrocaTurma {
             int vagasTotais
     ) {}
 
-    public MatriculaAtiva buscarMatriculaAtiva(int catequizandoId)
+    // A Model instancia o DAO; a Conexao vem da Control.
+    public MatriculaAtiva buscarMatriculaAtiva(int catequizandoId, Conexao conexao)
             throws SQLException {
 
-        return dao.buscarMatriculaAtiva(catequizandoId, false);
+        TrocaTurmaDAO dao = new TrocaTurmaDAO();
+        return dao.buscarMatriculaAtiva(catequizandoId, false, conexao);
     }
 
     public void transferir(int catequizandoId, int turmaAtualId,
-                           int novaTurmaId) throws SQLException {
+                           int novaTurmaId, Conexao conexao) throws SQLException {
 
         if (catequizandoId <= 0 || turmaAtualId <= 0 || novaTurmaId <= 0)
             throw new IllegalArgumentException("Dados inválidos");
@@ -44,8 +40,10 @@ public class TrocaTurma {
             throw new IllegalArgumentException(
                     "A nova turma deve ser diferente da atual");
 
+        TrocaTurmaDAO dao = new TrocaTurmaDAO();
+
         MatriculaAtiva matricula =
-                dao.buscarMatriculaAtiva(catequizandoId, true);
+                dao.buscarMatriculaAtiva(catequizandoId, true, conexao);
 
         if (matricula == null)
             throw new IllegalArgumentException(
@@ -56,7 +54,7 @@ public class TrocaTurma {
                     "A turma atual do catequizando foi alterada");
 
         Map<Integer, DadosTurma> turmas =
-                dao.bloquearTurmas(turmaAtualId, novaTurmaId);
+                dao.bloquearTurmas(turmaAtualId, novaTurmaId, conexao);
 
         DadosTurma origem = turmas.get(turmaAtualId);
         DadosTurma destino = turmas.get(novaTurmaId);
@@ -83,16 +81,16 @@ public class TrocaTurma {
             throw new IllegalArgumentException(
                     "Quantidade de vagas da turma atual inconsistente");
 
-        if (!dao.ocuparVaga(novaTurmaId))
+        if (!dao.ocuparVaga(novaTurmaId, conexao))
             throw new SQLException("Não foi possível ocupar a nova vaga");
 
-        if (!dao.alterarMatricula(matricula, novaTurmaId))
+        if (!dao.alterarMatricula(matricula, novaTurmaId, conexao))
             throw new SQLException("Não foi possível transferir a matrícula");
 
-        if (!dao.liberarVaga(turmaAtualId))
+        if (!dao.liberarVaga(turmaAtualId, conexao))
             throw new SQLException("Não foi possível liberar a vaga anterior");
 
-        if (!dao.registrarHistorico(matricula, novaTurmaId))
+        if (!dao.registrarHistorico(matricula, novaTurmaId, conexao))
             throw new SQLException("Não foi possível registrar a transferência");
     }
 

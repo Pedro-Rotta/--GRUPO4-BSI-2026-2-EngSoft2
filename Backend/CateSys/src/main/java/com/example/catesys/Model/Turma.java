@@ -235,14 +235,14 @@ public class Turma {
     public boolean gravar(Conexao conexao)
             throws SQLException {
 
-        return new TurmaDAO(conexao).gravar(this);
+        return new TurmaDAO().gravar(this, conexao);
     }
 
     // ALTERAR
     public boolean alterar(Conexao conexao)
             throws SQLException {
 
-        return new TurmaDAO(conexao).alterar(this);
+        return new TurmaDAO().alterar(this, conexao);
     }
 
     // BUSCAR POR ID
@@ -251,7 +251,7 @@ public class Turma {
             Conexao conexao
     ) throws SQLException {
 
-        return new TurmaDAO(conexao).buscarPorId(id);
+        return new TurmaDAO().buscarPorId(id, conexao);
     }
 
     // BUSCAR TODAS
@@ -259,7 +259,7 @@ public class Turma {
             Conexao conexao
     ) throws SQLException {
 
-        return new TurmaDAO(conexao).buscarTodas();
+        return new TurmaDAO().buscarTodas(conexao);
     }
 
     // VERIFICAR CONFLITO DE LOCAL
@@ -267,8 +267,8 @@ public class Turma {
             Conexao conexao
     ) throws SQLException {
 
-        return new TurmaDAO(conexao)
-                .existeConflitoLocal(this);
+        return new TurmaDAO()
+                .existeConflitoLocal(this, conexao);
     }
 
     // VERIFICAR CONFLITO DE CATEQUISTA
@@ -276,23 +276,23 @@ public class Turma {
             Conexao conexao
     ) throws SQLException {
 
-        return new TurmaDAO(conexao)
-                .existeConflitoCatequista(this);
+        return new TurmaDAO()
+                .existeConflitoCatequista(this, conexao);
     }
 
     // EXCLUIR TURMA
     public boolean excluir(Conexao conexao)
             throws SQLException {
 
-        return new TurmaDAO(conexao).excluir(id);
+        return new TurmaDAO().excluir(id, conexao);
     }
 
     // VERIFICAR SE A TURMA POSSUI HISTORICO
     public boolean possuiHistorico(Conexao conexao)
             throws SQLException {
 
-        return new TurmaDAO(conexao)
-                .possuiHistorico(id);
+        return new TurmaDAO()
+                .possuiHistorico(id, conexao);
     }
 
     // GETTERS E SETTERS

@@ -13,16 +13,11 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+// Não guarda a Conexao: cada método recebe a conexão que a Control abriu (via Model).
 public class TurmaDAO {
 
-    private final Conexao conexao;
-
-    public TurmaDAO(Conexao conexao) {
-        this.conexao = conexao;
-    }
-
     // CADASTRAR TURMA E VINCULAR CATEQUISTA
-    public boolean gravar(Turma turma)
+    public boolean gravar(Turma turma, Conexao conexao)
             throws SQLException {
 
         // EVITAR IDS DUPLICADOS
@@ -138,7 +133,7 @@ public class TurmaDAO {
     }
 
     // ALTERAR TURMA
-    public boolean alterar(Turma turma)
+    public boolean alterar(Turma turma, Conexao conexao)
             throws SQLException {
 
         String sql = """
@@ -216,7 +211,7 @@ public class TurmaDAO {
     }
 
     // VERIFICAR SE A TURMA POSSUI MATRICULA OU FREQUENCIA
-    public boolean possuiHistorico(int turmaId)
+    public boolean possuiHistorico(int turmaId, Conexao conexao)
             throws SQLException {
 
         String sql = """
@@ -249,7 +244,7 @@ public class TurmaDAO {
     }
 
     // EXCLUIR TURMA
-    public boolean excluir(int turmaId)
+    public boolean excluir(int turmaId, Conexao conexao)
             throws SQLException {
 
         // BLOQUEAR A TURMA DURANTE A TRANSACAO
@@ -275,7 +270,7 @@ public class TurmaDAO {
         }
 
         // NAO EXCLUIR TURMAS COM HISTORICO
-        if (possuiHistorico(turmaId)) {
+        if (possuiHistorico(turmaId, conexao)) {
             return false;
         }
 
@@ -310,7 +305,7 @@ public class TurmaDAO {
     }
 
     // BUSCAR TURMA POR ID
-    public Turma buscarPorId(int id)
+    public Turma buscarPorId(int id, Conexao conexao)
             throws SQLException {
 
         String sql = SELECT_TURMA +
@@ -334,7 +329,7 @@ public class TurmaDAO {
     }
 
     // LISTAR TODAS AS TURMAS
-    public List<Turma> buscarTodas()
+    public List<Turma> buscarTodas(Conexao conexao)
             throws SQLException {
 
         String sql = SELECT_TURMA +
@@ -358,7 +353,7 @@ public class TurmaDAO {
     }
 
     // VERIFICAR CONFLITO DE LOCAL
-    public boolean existeConflitoLocal(Turma turma)
+    public boolean existeConflitoLocal(Turma turma, Conexao conexao)
             throws SQLException {
 
         String sql = "SELECT 1 " + SOBREPOSICAO +
@@ -383,7 +378,8 @@ public class TurmaDAO {
 
     // VERIFICAR CONFLITO DE CATEQUISTA
     public boolean existeConflitoCatequista(
-            Turma turma
+            Turma turma,
+            Conexao conexao
     ) throws SQLException {
 
         String sql = "SELECT 1 " + SOBREPOSICAO + """

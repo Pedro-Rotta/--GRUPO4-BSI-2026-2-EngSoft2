@@ -2,7 +2,6 @@ package com.example.catesys.Model;
 
 import com.example.catesys.Control.Conexao;
 import com.example.catesys.DAO.CatequizandoDAO;
-import com.example.catesys.DAO.IDAO;
 import com.example.catesys.Model.Enums.Sexo;
 
 import java.sql.SQLException;
@@ -148,38 +147,38 @@ public class Catequizando {
     }
 
     // Persistência: a Model instancia o DAO e se passa como parâmetro (Control → Model → DAO).
-    // A Conexao vem da Control, que é quem faz commit/rollback.
+    // A Conexao vem da Control (que faz commit/rollback) e é repassada ao DAO em cada chamada.
 
     public boolean gravar(Conexao conexao) throws SQLException {
-        IDAO<Catequizando> dao = new CatequizandoDAO(conexao);
-        return dao.gravar(this);
+        CatequizandoDAO dao = new CatequizandoDAO();
+        return dao.gravar(this, conexao);
     }
 
     public boolean alterar(Conexao conexao) throws SQLException {
-        IDAO<Catequizando> dao = new CatequizandoDAO(conexao);
-        return dao.alterar(this);
+        CatequizandoDAO dao = new CatequizandoDAO();
+        return dao.alterar(this, conexao);
     }
 
     public boolean excluir(Conexao conexao) throws SQLException {
-        IDAO<Catequizando> dao = new CatequizandoDAO(conexao);
-        return dao.excluir(id);
+        CatequizandoDAO dao = new CatequizandoDAO();
+        return dao.excluir(id, conexao);
     }
 
     public Catequizando buscarPorId(int id, Conexao conexao) throws SQLException {
-        IDAO<Catequizando> dao = new CatequizandoDAO(conexao);
-        return dao.buscarPorId(id);
+        CatequizandoDAO dao = new CatequizandoDAO();
+        return dao.buscarPorId(id, conexao);
     }
 
     public List<Catequizando> buscar(String filtroNome, String filtroResponsavel, Conexao conexao) throws SQLException {
-        CatequizandoDAO dao = new CatequizandoDAO(conexao); // buscar(nome, responsavel) é só deste DAO
+        CatequizandoDAO dao = new CatequizandoDAO();
         if (vazio(filtroNome) && vazio(filtroResponsavel))
-            return dao.buscarTodos();
-        return dao.buscar(filtroNome, filtroResponsavel);
+            return dao.buscarTodos(conexao);
+        return dao.buscar(filtroNome, filtroResponsavel, conexao);
     }
 
     public boolean possuiMatricula(Conexao conexao) throws SQLException {
-        CatequizandoDAO dao = new CatequizandoDAO(conexao);
-        return dao.possuiMatricula(id);
+        CatequizandoDAO dao = new CatequizandoDAO();
+        return dao.possuiMatricula(id, conexao);
     }
 
     private static boolean vazio(String valor) {

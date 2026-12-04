@@ -35,10 +35,10 @@ public class TrocarTurmaCatequizandoControl {
 
         synchronized (conexao) {
             try {
-                TrocaTurma model = new TrocaTurma(conexao);
+                TrocaTurma model = new TrocaTurma();
 
                 TrocaTurma.MatriculaAtiva matricula =
-                        model.buscarMatriculaAtiva(catequizandoId);
+                        model.buscarMatriculaAtiva(catequizandoId, conexao);
 
                 if (matricula == null)
                     throw new IllegalArgumentException(
@@ -96,12 +96,13 @@ public class TrocarTurmaCatequizandoControl {
 
         synchronized (conexao) {
             try {
-                TrocaTurma model = new TrocaTurma(conexao);
+                TrocaTurma model = new TrocaTurma();
 
                 model.transferir(
                         catequizandoId,
                         turmaAtualId,
-                        novaTurmaId
+                        novaTurmaId,
+                        conexao
                 );
 
                 conexao.commit();

@@ -123,36 +123,22 @@ function limparSelecao() {
 
     $("novaTurma").classList.remove("is-invalid");
     $("btnConfirmar").disabled = true;
+
+    esconderConfirmacao();
 }
 
-// PESQUISAR CATEQUIZANDOS
+// LISTAR CATEQUIZANDOS (o nome é só filtro; vazio lista todos)
 
-async function pesquisarCatequizandos(evento) {
-    evento.preventDefault();
-
-    limparMensagem();
-    limparSelecao();
-
-    const campo = $("nomeBusca");
-    const nome = campo.value.trim();
-
-    campo.classList.remove("is-invalid");
-    $("resultadoBusca").hidden = true;
-
-    if (!nome) {
-        campo.classList.add("is-invalid");
-        campo.focus();
-
-        mostrarMensagem("Informe o nome do catequizando.");
-        return;
-    }
+async function listarCatequizandos() {
+    const nome = $("nomeBusca").value.trim();
+    const url = nome
+        ? `${API_CATEQUIZANDOS}?nome=${encodeURIComponent(nome)}`
+        : API_CATEQUIZANDOS;
 
     $("btnBuscar").disabled = true;
 
     try {
-        const lista = await requisicao(
-            `${API_CATEQUIZANDOS}?nome=${encodeURIComponent(nome)}`
-        );
+        const lista = await requisicao(url);
 
         if (!Array.isArray(lista)) {
             throw new Error("Resposta inválida ao consultar catequizandos.");
@@ -182,8 +168,6 @@ async function renderizarCatequizandos(lista) {
     const tabela = $("tabelaCatequizandos");
     tabela.replaceChildren();
 
-    $("resultadoBusca").hidden = false;
-
     if (!lista.length) {
         const linha = document.createElement("tr");
         const celula = criarCelula("Nenhum catequizando encontrado.");
@@ -195,40 +179,32 @@ async function renderizarCatequizandos(lista) {
         return;
     }
 
+    // Consulta a turma atual de todos em paralelo; cada turma é buscada uma vez só.
     const turmasConsultadas = new Map();
 
-    for (const c of lista) {
-
-        let nomeTurma = "Sem matrícula ativa";
-
-        try {
-            const situacao = await requisicao(
-                `${API_TROCA}/${c.id}`
-            );
-
-            const turmaId = situacao.turmaAtualId;
-
-            if (!turmasConsultadas.has(turmaId)) {
-                const turma = await requisicao(
-                    `${API_TURMAS}/${turmaId}`
-                );
-
-                turmasConsultadas.set(turmaId, turma);
-            }
-
-            const turma = turmasConsultadas.get(turmaId);
-
-            nomeTurma = descricaoTurma(turma)
-                + ` — Turma ${turmaId}`;
-
-        } catch (erro) {
-
-            if (erro.message.includes("sem matrícula ativa")) {
-                nomeTurma = "Sem matrícula ativa";
-            } else {
-                nomeTurma = "Erro ao consultar turma";
-            }
+    function buscarTurma(turmaId) {
+        if (!turmasConsultadas.has(turmaId)) {
+            turmasConsultadas.set(turmaId, requisicao(`${API_TURMAS}/${turmaId}`));
         }
+        return turmasConsultadas.get(turmaId);
+    }
+
+    async function nomeTurmaAtual(c) {
+        try {
+            const situacao = await requisicao(`${API_TROCA}/${c.id}`);
+            const turma = await buscarTurma(situacao.turmaAtualId);
+            return descricaoTurma(turma) + ` — Turma ${situacao.turmaAtualId}`;
+        } catch (erro) {
+            return erro.message.includes("sem matrícula ativa")
+                ? "Sem matrícula ativa"
+                : "Erro ao consultar turma";
+        }
+    }
+
+    const nomesTurmas = await Promise.all(lista.map(nomeTurmaAtual));
+
+    lista.forEach((c, i) => {
+        const nomeTurma = nomesTurmas[i];
 
         const linha = document.createElement("tr");
 
@@ -251,7 +227,7 @@ async function renderizarCatequizandos(lista) {
         acao.appendChild(botao);
         linha.appendChild(acao);
         tabela.appendChild(linha);
-    }
+    });
 }
 
 // SELECIONAR CATEQUIZANDO
@@ -407,13 +383,32 @@ async function confirmarTroca(evento) {
         return;
     }
 
-    const confirmou = confirm(
+    // Pede a confirmação na própria tela, sem confirm().
+    $("textoConfirmacao").textContent =
         `Deseja transferir ${catequizandoSelecionado.nome} ` +
         `para ${descricaoTurma(novaTurmaSelecionada)} ` +
-        `(Turma ${novaTurmaSelecionada.id})?`
-    );
+        `(Turma ${novaTurmaSelecionada.id})?`;
 
-    if (!confirmou) return;
+    $("confirmacaoTroca").hidden = false;
+    $("acoesTroca").hidden = true;
+    $("btnSimConfirmar").focus();
+}
+
+function esconderConfirmacao() {
+    $("confirmacaoTroca").hidden = true;
+    $("acoesTroca").hidden = false;
+}
+
+// EFETIVAR TRANSFERENCIA (depois do "Sim, trocar")
+
+async function efetivarTroca() {
+    if (!catequizandoSelecionado || !situacaoAtual || !novaTurmaSelecionada) {
+        esconderConfirmacao();
+        return;
+    }
+
+    $("btnSimConfirmar").disabled = true;
+    $("btnNaoConfirmar").disabled = true;
 
     const id = catequizandoSelecionado.id;
 
@@ -444,9 +439,7 @@ async function confirmarTroca(evento) {
         );
 
         limparSelecao();
-
-        $("formBusca").reset();
-        $("resultadoBusca").hidden = true;
+        await listarCatequizandos(); // atualiza a turma atual na lista
 
         mostrarMensagem(
             resposta?.mensagem ??
@@ -458,6 +451,10 @@ async function confirmarTroca(evento) {
         mostrarMensagem(erro.message);
 
     } finally {
+        esconderConfirmacao();
+        $("btnSimConfirmar").disabled = false;
+        $("btnNaoConfirmar").disabled = false;
+
         $("btnConfirmar").disabled = !novaTurmaSelecionada;
         $("btnCancelar").disabled = false;
         $("novaTurma").disabled = false;
@@ -471,13 +468,21 @@ async function confirmarTroca(evento) {
 
 // EVENTOS
 
-$("formBusca").addEventListener("submit", pesquisarCatequizandos);
-
-$("nomeBusca").addEventListener("input", () => {
-    $("nomeBusca").classList.remove("is-invalid");
+$("formBusca").addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    limparMensagem();
+    limparSelecao();
+    listarCatequizandos();
 });
 
-$("novaTurma").addEventListener("change", selecionarNovaTurma);
+$("novaTurma").addEventListener("change", () => {
+    esconderConfirmacao(); // mudou a turma: a confirmação anterior não vale mais
+    selecionarNovaTurma();
+});
+
+$("btnSimConfirmar").addEventListener("click", efetivarTroca);
+
+$("btnNaoConfirmar").addEventListener("click", esconderConfirmacao);
 
 $("formTroca").addEventListener("submit", confirmarTroca);
 
@@ -485,3 +490,5 @@ $("btnCancelar").addEventListener("click", () => {
     limparSelecao();
     limparMensagem();
 });
+
+listarCatequizandos(); // ao abrir a tela, lista todos

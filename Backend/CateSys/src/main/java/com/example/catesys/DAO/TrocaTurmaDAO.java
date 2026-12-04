@@ -10,16 +10,11 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
+// Não guarda a Conexao: cada método recebe a conexão que a Control abriu (via Model).
 public class TrocaTurmaDAO {
 
-    private final Conexao conexao;
-
-    public TrocaTurmaDAO(Conexao conexao) {
-        this.conexao = conexao;
-    }
-
     public MatriculaAtiva buscarMatriculaAtiva(
-            int catequizandoId, boolean bloquear) throws SQLException {
+            int catequizandoId, boolean bloquear, Conexao conexao) throws SQLException {
 
         String sql = """
                 SELECT matricula_id, catequizando_id, turma_id
@@ -57,7 +52,7 @@ public class TrocaTurmaDAO {
     }
 
     public Map<Integer, DadosTurma> bloquearTurmas(
-            int turmaAtualId, int novaTurmaId) throws SQLException {
+            int turmaAtualId, int novaTurmaId, Conexao conexao) throws SQLException {
 
         String sql = """
                 SELECT turma_id, etapa, status,
@@ -97,7 +92,7 @@ public class TrocaTurmaDAO {
     }
 
     public boolean alterarMatricula(MatriculaAtiva matricula,
-                                    int novaTurmaId) throws SQLException {
+                                    int novaTurmaId, Conexao conexao) throws SQLException {
 
         String sql = """
                 UPDATE matricula
@@ -120,7 +115,7 @@ public class TrocaTurmaDAO {
         }
     }
 
-    public boolean liberarVaga(int turmaId) throws SQLException {
+    public boolean liberarVaga(int turmaId, Conexao conexao) throws SQLException {
 
         String sql = """
                 UPDATE turma
@@ -139,7 +134,7 @@ public class TrocaTurmaDAO {
         }
     }
 
-    public boolean ocuparVaga(int turmaId) throws SQLException {
+    public boolean ocuparVaga(int turmaId, Conexao conexao) throws SQLException {
 
         String sql = """
                 UPDATE turma
@@ -159,7 +154,7 @@ public class TrocaTurmaDAO {
     }
 
     public boolean registrarHistorico(MatriculaAtiva matricula,
-                                      int novaTurmaId) throws SQLException {
+                                      int novaTurmaId, Conexao conexao) throws SQLException {
 
         String sql = """
                 INSERT INTO historico_troca_turma (

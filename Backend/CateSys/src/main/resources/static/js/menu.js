@@ -16,7 +16,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const paginas = [
         { secao: "MENU PRINCIPAL", titulo: "Painel inicial", url: "/html/dashboard.html", icone: "bi-grid-1x2" },
-        { titulo: "Catequizandos", url: "/html/catequizandos.html", icone: "bi-people" },
+        {
+            titulo: "Catequizandos", url: "/html/catequizandos.html", icone: "bi-people",
+            relacionadas: ["/html/cadastrar-catequizando.html", "/html/trocar-turma-catequizando.html"]
+        },
         { titulo: "Catequistas", url: "/html/catequistas.html", icone: "bi-person-badge" },
         {
             titulo: "Turmas", url: "/html/turmas.html", icone: "bi-easel",

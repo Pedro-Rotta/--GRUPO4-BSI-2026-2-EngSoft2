@@ -11,15 +11,10 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-public class CatequizandoDAO implements IDAO<Catequizando> {
-    private final Conexao conexao;
+// Não guarda a Conexao: cada método recebe a conexão que a Control abriu (via Model).
+public class CatequizandoDAO {
 
-    public CatequizandoDAO(Conexao conexao) {
-        this.conexao = conexao;
-    }
-
-    @Override
-    public boolean gravar(Catequizando catequizando) throws SQLException {
+    public boolean gravar(Catequizando catequizando, Conexao conexao) throws SQLException {
         String sql = """
                 INSERT INTO catequizando (nome, data_nascimento, nome_responsavel, telefone_responsavel,
                 documento, email, endereco, bairro, cidade, uf, cep, email_resp, telefone, sexo)
@@ -31,8 +26,7 @@ public class CatequizandoDAO implements IDAO<Catequizando> {
         }
     }
 
-    @Override
-    public boolean alterar(Catequizando catequizando) throws SQLException {
+    public boolean alterar(Catequizando catequizando, Conexao conexao) throws SQLException {
         String sql = """
                 UPDATE catequizando SET nome = ?, data_nascimento = ?, nome_responsavel = ?,
                 telefone_responsavel = ?, documento = ?, email = ?, endereco = ?, bairro = ?,
@@ -46,8 +40,7 @@ public class CatequizandoDAO implements IDAO<Catequizando> {
         }
     }
 
-    @Override
-    public boolean excluir(int id) throws SQLException {
+    public boolean excluir(int id, Conexao conexao) throws SQLException {
         String sql = "DELETE FROM catequizando WHERE catequizando_id = ?";
         try (PreparedStatement ps = conexao.getConnection().prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -55,8 +48,7 @@ public class CatequizandoDAO implements IDAO<Catequizando> {
         }
     }
 
-    @Override
-    public Catequizando buscarPorId(int id) throws SQLException {
+    public Catequizando buscarPorId(int id, Conexao conexao) throws SQLException {
         String sql = "SELECT * FROM catequizando WHERE catequizando_id = ?";
         try (PreparedStatement ps = conexao.getConnection().prepareStatement(sql)) {
             ps.setInt(1, id);
@@ -68,8 +60,7 @@ public class CatequizandoDAO implements IDAO<Catequizando> {
         return null;
     }
 
-    @Override
-    public List<Catequizando> buscarTodos() throws SQLException {
+    public List<Catequizando> buscarTodos(Conexao conexao) throws SQLException {
         String sql = "SELECT * FROM catequizando ORDER BY nome";
         List<Catequizando> lista = new ArrayList<>();
         try (PreparedStatement ps = conexao.getConnection().prepareStatement(sql);
@@ -80,7 +71,7 @@ public class CatequizandoDAO implements IDAO<Catequizando> {
         return lista;
     }
 
-    public List<Catequizando> buscar(String filtroNome, String filtroResponsavel) throws SQLException {
+    public List<Catequizando> buscar(String filtroNome, String filtroResponsavel, Conexao conexao) throws SQLException {
         String sql = """
                 SELECT * FROM catequizando
                 WHERE nome ILIKE ? AND nome_responsavel ILIKE ?
@@ -98,7 +89,7 @@ public class CatequizandoDAO implements IDAO<Catequizando> {
         return lista;
     }
 
-    public boolean possuiMatricula(int id) throws SQLException {
+    public boolean possuiMatricula(int id, Conexao conexao) throws SQLException {
         String sql = "SELECT 1 FROM matricula WHERE catequizando_id = ? LIMIT 1";
         try (PreparedStatement ps = conexao.getConnection().prepareStatement(sql)) {
             ps.setInt(1, id);
